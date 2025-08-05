@@ -1,0 +1,268 @@
+{
+  "name": "Webhook",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "whatsapp",
+        "responseMode": "=onReceived",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "103690fb-545a-4db7-938c-9e2fa7c60477",
+      "name": "Webhook",
+      "webhookId": "08d122b1-7ce7-4273-b3cb-f381a188608f"
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map(item => {\n  const input = item.json.body?.Body || \"\";\n  const [command, target] = input.trim().split(\" \");\n\n  return {\n    json: {\n      command: command?.toUpperCase() || \"\",\n      target: target || \"\",\n      original: input\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        208,
+        0
+      ],
+      "id": "946f63a1-ceef-431b-a96a-b16174581f74",
+      "name": "Parse Command"
+    },
+    {
+      "parameters": {
+        "resource": "fileFolder",
+        "queryString": "={{ $json[\"target\"].replace(\"/\", \"\") }}",
+        "filter": {},
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        416,
+        0
+      ],
+      "id": "fe80605e-dc9b-4c43-869f-59474e38ee84",
+      "name": "Search files and folders",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "r1hznn87fzpPGdpL",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{\n  json: {\n    folderId: $json[\"id\"] || $json[\"debugMessage\"][\"id\"]\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        592,
+        0
+      ],
+      "id": "9e0e7e8e-e4ce-4119-92e8-edcce412fa37",
+      "name": "Code"
+    },
+    {
+      "parameters": {
+        "resource": "fileFolder",
+        "searchMethod": "query",
+        "queryString": "='{{$node[\"Code\"].json[\"folderId\"]}}' in parents",
+        "returnAll": true,
+        "filter": {},
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        768,
+        0
+      ],
+      "id": "015e877c-3ee4-4b8c-a5b6-5b2dc026d8e2",
+      "name": "Search files and folders1",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "r1hznn87fzpPGdpL",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "948790bd-36bf-443a-8d00-463a790c81e3",
+              "name": "message",
+              "value": "={{ $json[\"message\"] || \"No files found.\" }}\n",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1088,
+        0
+      ],
+      "id": "c2c50b71-9764-44f5-bd67-6827969312bc",
+      "name": "Edit"
+    },
+    {
+      "parameters": {
+        "jsCode": "const names = $input.all().map(item => item.json.name).join('\\n');\n\nreturn [\n  {\n    json: {\n      message: names || 'No files found.',\n    }\n  }\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        944,
+        0
+      ],
+      "id": "b76d1442-503f-4fbe-bc31-07f6aaa79761",
+      "name": "Combine Names"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.twilio.com/2010-04-01/Accounts/AC933bd1a501fa06244d4915f78967f03d/Messages.json",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "twilioApi",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "From",
+              "value": "=whatsapp:+14155238886"
+            },
+            {
+              "name": "To",
+              "value": "={{ 'whatsapp:+' + $node[\"Webhook\"].json[\"body\"][\"WaId\"] }}"
+            },
+            {
+              "name": "Body",
+              "value": "={{ $json[\"message\"] }}"
+            },
+            {
+              "name": "debug_to",
+              "value": "={{ $node[\"Webhook\"].json[\"body\"][\"WaId\"] }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1248,
+        0
+      ],
+      "id": "79dc4ff5-3b7e-476e-aba4-56ccfde574ec",
+      "name": "HTTP Request",
+      "credentials": {
+        "twilioApi": {
+          "id": "6xG0fm9wTnmEGRmG",
+          "name": "Twilio WhatsApp Auth"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Parse Command",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search files and folders": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Command": {
+      "main": [
+        [
+          {
+            "node": "Search files and folders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "Search files and folders1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search files and folders1": {
+      "main": [
+        [
+          {
+            "node": "Combine Names",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Combine Names": {
+      "main": [
+        [
+          {
+            "node": "Edit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "1b743602-5cd5-4d4e-a92b-3940dd941aae",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "a898497229f15e877ac792a22f3fc7561b1e7e70f2491dce02d7d97015dc094e"
+  },
+  "id": "8CfnJIMT8raDy5gf",
+  "tags": []
+}
